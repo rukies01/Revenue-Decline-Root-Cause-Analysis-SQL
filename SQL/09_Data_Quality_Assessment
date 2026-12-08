@@ -1,0 +1,17 @@
+--####  Data quality consolidation
+
+SELECT COUNT(*) as Total_Product_Records,
+		COUNT(EndDate) AS  Records_With_EndDate,
+		COUNT(CASE
+				WHEN EndDate IS NULL THEN 1 End) AS Records_Without_EndDate,
+		SUM(CASE
+				WHEN Enddate < StartDate THEN 1 ELSE 0 END) AS Records_with_invalid_date_sequences,
+		(COUNT(CASE
+				WHEN EndDate IS NULL THEN 1 End))*100.0/NULLIF(COUNT(*),0) AS  Percentage_Of_All_Records_Without_EndDate,
+		(SUM(CASE
+				WHEN Enddate < StartDate THEN 1 ELSE 0 END))*100.0/NULLIF(COUNT(*),0) as Percentage_Of_All_Records_That_Are_Invalid
+,
+        SUM(CASE WHEN EndDate < StartDate THEN 1 ELSE 0 END) * 100.0
+            / NULLIF(COUNT(EndDate), 0) AS Percentage_Invalid_Among_Records_With_EndDate
+FROM DimProduct;
+
