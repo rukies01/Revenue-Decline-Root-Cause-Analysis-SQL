@@ -1,0 +1,76 @@
+-- Road-150 sales history
+
+SELECT DATEPART(YEAR, Cast(OrderDate as Date)) as OrderYear,
+		DATEPART(QUARTER, Cast(OrderDate as Date)) as OrderQuarter,
+		min(Cast(OrderDate as Date))  as FirstPurchasedate,
+		max(Cast(OrderDate as Date))  as LastPurchasedate,
+		EnglishProductCategoryName as ProductCategory,
+		EnglishProductSubcategoryName as ProductSubcategory,
+		ModelName as ModelName,
+		--EnglishProductName  as ProductName,
+		sum(OrderQuantity) as QuantitySoldProducts,
+		sum(SalesAmount) as ProductsRevenue, --revenue per Product after discount,
+		sum(SalesAmount)/nullif(sum(OrderQuantity),0) as AverageSellingPrice_of_Product
+From FactInternetSales F
+INNER JOIN DimProduct P
+ON F.ProductKey = P.ProductKey
+INNER JOIN DimProductSubcategory S
+ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+INNER JOIN DimProductCategory C
+on C.ProductCategoryKey = S.ProductCategoryKey
+WHERE ModelName = 'Road-150'
+GROUP BY DATEPART(YEAR, Cast(OrderDate as Date)),
+		DATEPART(QUARTER, Cast(OrderDate as Date)),
+		EnglishProductCategoryName,
+		EnglishProductSubcategoryName,
+		ModelName;
+
+-- Mountain model sales history
+
+SELECT DATEPART(YEAR, Cast(OrderDate as Date)) as OrderYear,
+		DATEPART(QUARTER, Cast(OrderDate as Date)) as OrderQuarter,
+		min(Cast(OrderDate as Date))  as FirstPurchasedate,
+		max(Cast(OrderDate as Date))  as LastPurchasedate,
+		EnglishProductCategoryName as ProductCategory,
+		EnglishProductSubcategoryName as ProductSubcategory,
+		ModelName as ModelName,
+		--EnglishProductName  as ProductName,
+		sum(OrderQuantity) as QuantitySoldProducts,
+		sum(SalesAmount) as ProductsRevenue, --revenue per Product after iscount,
+		sum(SalesAmount)/nullif(sum(OrderQuantity),0) as AverageSellingPrice_of_Product
+From FactInternetSales F
+INNER JOIN DimProduct P
+ON F.ProductKey = P.ProductKey
+INNER JOIN DimProductSubcategory S
+ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+INNER JOIN DimProductCategory C
+on C.ProductCategoryKey = S.ProductCategoryKey
+WHERE ModelName IN ('Mountain-100', 'Mountain-200')
+GROUP BY DATEPART(YEAR, Cast(OrderDate as Date)),
+		DATEPART(QUARTER, Cast(OrderDate as Date)),
+		EnglishProductCategoryName,
+		EnglishProductSubcategoryName,
+		ModelName
+Order by OrderYear,
+		OrderQuarter;
+
+
+-- Product master records
+SELECT ProductKey,
+		ProductAlternateKey,	
+		EnglishProductName	,
+		ModelName,	
+		cast(StartDate as Date) as StartDate,	
+		cast(EndDate as Date) as EndDate	,
+		Status
+FROM DimProduct;
+-- Optional filter: WHERE ModelName = 'Road-150'
+
+
+-- Mountain model mapping
+SELECT DISTINCT
+    EnglishProductName,
+    ModelName
+FROM DimProduct
+WHERE EnglishProductName LIKE 'Mountain%';
+
