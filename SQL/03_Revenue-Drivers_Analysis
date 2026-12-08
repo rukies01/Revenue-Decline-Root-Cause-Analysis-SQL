@@ -1,0 +1,57 @@
+-- i need to calculate the average order value to know exactly where the order value decline, (total order/distinct order number)
+	
+	SELECT DATEPART(YEAR, Cast(OrderDate as Date)) as OrderYear,
+		DATEPART(QUARTER, Cast(OrderDate as Date)) as OrderQuarter,
+		SUM(SalesAmount) as TotalSales,
+		Count(Distinct SalesOrderNumber) as TotalOrders,
+		CAST(
+			SUM(SalesAmount)/nullif(Count(Distinct SalesOrderNumber),0) 
+			as Decimal (18,2))as AOV
+	FROM FactInternetSales
+	--WHERE OrderDate >= '20111001' AND OrderDate < '20120401'  :this filters only the affected quarter
+  GROUP BY DATEPART(YEAR, Cast(OrderDate as Date)),
+		DATEPART(QUARTER, Cast(OrderDate as Date))
+	Order by OrderYear,OrderQuarter	
+
+	-- Business Question:
+-- Was the revenue decline driven by lower order volume,
+-- lower selling prices, or fewer units purchased per order?
+
+SELECT 
+    DATEPART(YEAR, OrderDate) AS OrderYear,
+    DATEPART(QUARTER, OrderDate) AS OrderQuarter,
+    SUM(SalesAmount) AS TotalRevenue,
+    COUNT(DISTINCT SalesOrderNumber) AS TotalOrders,
+    SUM(OrderQuantity) AS TotalQuantitySold,
+
+    -- Average Order Value
+    CAST(
+        SUM(SalesAmount) /
+        NULLIF(COUNT(DISTINCT SalesOrderNumber), 0)
+        AS DECIMAL(18,2)
+    ) AS AOV,
+
+    -- Average Selling Price
+    CAST(
+        SUM(SalesAmount) /
+        NULLIF(SUM(OrderQuantity), 0)
+        AS DECIMAL(18,2)
+    ) AS ASP,
+
+    -- Units per Order
+    CAST(
+        SUM(OrderQuantity) * 1.0 /
+        NULLIF(COUNT(DISTINCT SalesOrderNumber), 0)
+        AS DECIMAL(18,2)
+    ) AS UnitsPerOrder
+
+FROM FactInternetSales
+
+WHERE OrderDate >= '20111001'
+    AND OrderDate < '20120401'
+
+GROUP BY 
+    DATEPART(YEAR, OrderDate),
+    DATEPART(QUARTER, OrderDate)
+
+ORDER BY OrderYear, OrderQuarter;
