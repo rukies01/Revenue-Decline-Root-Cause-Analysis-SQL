@@ -1,0 +1,100 @@
+-- ###Product category(Bike) investigation  
+
+WITH CATEGORYREVENUE AS
+(
+SELECT DATEPART(YEAR, Cast(OrderDate as Date)) as OrderYear,
+		DATEPART(QUARTER, Cast(OrderDate as Date)) as OrderQuarter,
+		EnglishProductCategoryName as ProductCategory,
+		EnglishProductSubcategoryName as ProductSubcategory,
+		sum(OrderQuantity) as QuantitySoldBikes,
+		sum(SalesAmount) as CategoryRevenueBikes, --revenue per category,
+		sum(SalesAmount)/nullif(sum(OrderQuantity),0) as AverageSellingPrice
+From FactInternetSales F
+INNER JOIN DimProduct P
+ON F.ProductKey = P.ProductKey
+INNER JOIN DimProductSubcategory S
+ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+INNER JOIN DimProductCategory C
+on C.ProductCategoryKey = S.ProductCategoryKey
+WHERE EnglishProductCategoryName = 'Bikes'
+GROUP BY DATEPART(YEAR, Cast(OrderDate as Date)),
+		DATEPART(QUARTER, Cast(OrderDate as Date)),
+		EnglishProductCategoryName,
+		EnglishProductSubcategoryName 
+/*Order BY OrderYear,
+		OrderQuarter,
+		ProductCategory*/
+), QUARTERLYREVENUE AS
+(
+  SELECT *,
+   SUM(CategoryRevenueBikes) OVER (Partition BY OrderYear,OrderQuarter) AS TotalQuarterlyRevenueBikes,
+   SUM(QuantitySoldBikes) OVER (Partition by OrderYear,OrderQuarter) AS TotalQuarterlyQuantityBikes
+  FROM CATEGORYREVENUE
+) 
+	SELECT OrderYear,
+			OrderQuarter,
+			ProductCategory,
+			ProductSubcategory,
+			CategoryRevenueBikes,
+			TotalQuarterlyRevenueBikes,
+			QuantitySoldBikes,
+			TotalQuarterlyQuantityBikes,
+			AverageSellingPrice,
+			CategoryRevenueBikes * 100.0 / NULLIF(TotalQuarterlyRevenueBikes, 0) AS PercentageContributionBikes,
+			cast(QuantitySoldBikes as Decimal(18,2))/NULLIF(TotalQuarterlyQuantityBikes, 0) * 100 AS PercentageContributionBikesQuantity
+	FROM QUARTERLYREVENUE
+	Where OrderYear >= 2011 and OrderYear <= 2012 -- because we are really interested in this period
+	ORDER BY OrderYear,
+			OrderQuarter;
+
+--###SUBCATEGORY PERFORMANCE
+WITH SUBCATEGORY_PERFORMANCE AS 
+(
+ SELECT EnglishProductSubcategoryName as SubcategoryName,
+		DATEPART(YEAR, Cast(OrderDate as Date)) as OrderYear,
+		DATEPART(QUARTER, Cast(OrderDate as Date)) as OrderQuarter,
+		sum(SalesAmount) as Revenue
+ FROM FactInternetSales F
+ INNER JOIN DimProduct P
+ ON F.ProductKey = P.ProductKey
+ INNER JOIN DimProductSubcategory S
+ ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+ INNER JOIN DimProductCategory C
+ on C.ProductCategoryKey = S.ProductCategoryKey
+ WHERE EnglishProductCategoryName = 'Bikes' AND OrderDate >= '20111001'
+  AND OrderDate < '20120401'
+ GROUP BY EnglishProductSubcategoryName,
+			DATEPART(YEAR, Cast(OrderDate as Date)),
+			DATEPART(QUARTER, Cast(OrderDate as Date))
+ --Order By OrderYear,
+			--OrderQuarter;
+), PreviousQuarterPerformance AS
+(
+ SELECT *,
+	LAG(Revenue) OVER (PARTITION BY SubcategoryName ORDER BY OrderYear, OrderQuarter) AS PQR
+ FROM SUBCATEGORY_PERFORMANCE
+),Quarterly_Revenue_Change as
+(	
+	SELECT*,
+		(Revenue-PQR) as Change_In_SubcategoryRevenue,
+		(Revenue-PQR)*100.0/NULLIF(PQR,0) AS PercentageChange_In_SubcategoryRevenue
+	From PreviousQuarterPerformance
+), TotalQuarterlyRevenueChange AS
+(
+   SELECT *,
+      SUM(Change_In_SubcategoryRevenue) OVER (PARTITION BY OrderYear, OrderQuarter) AS TotalRevenueChange
+    FROM Quarterly_Revenue_Change
+)
+SELECT OrderYear,
+       OrderQuarter,
+       SubcategoryName,
+       PQR AS PreviousQuarterRevenue,
+       Revenue AS CurrentQuarterRevenue,
+       Change_In_SubcategoryRevenue,
+       PercentageChange_In_SubcategoryRevenue,
+       TotalRevenueChange,
+       Change_In_SubcategoryRevenue * 100.0/ NULLIF(TotalRevenueChange, 0) AS Contribution_To_Revenue_Decline
+FROM TotalQuarterlyRevenueChange
+WHERE OrderYear = 2012 AND OrderQuarter = 1
+ORDER BY Contribution_To_Revenue_Decline DESC;
+
