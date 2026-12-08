@@ -1,0 +1,120 @@
+-- Road Bikes pricing and discounts
+
+WITH CATEGORYREVENUE AS
+(
+ SELECT DATEPART(YEAR, Cast(OrderDate as Date)) as OrderYear,
+		DATEPART(QUARTER, Cast(OrderDate as Date)) as OrderQuarter,
+		EnglishProductCategoryName as ProductCategory,
+		EnglishProductSubcategoryName as ProductSubcategory,
+		EnglishProductName  as ProductName,
+		sum(OrderQuantity) as QuantitySoldProducts,
+		SUM(ExtendedAmount) as Revenue_before_Discount,
+		sum(SalesAmount) as ProductsRevenue, --revenue per Product after iscount,
+		SUM(ExtendedAmount) / NULLIF(SUM(OrderQuantity), 0) as AverageUnitPrice,
+		SUM(ExtendedAmount)-sum(SalesAmount) as Discount,
+		sum(DiscountAmount) as Discount1,
+		sum(SalesAmount)/nullif(sum(OrderQuantity),0) as AverageSellingPrice_of_Product
+From FactInternetSales F
+INNER JOIN DimProduct P
+ON F.ProductKey = P.ProductKey
+INNER JOIN DimProductSubcategory S
+ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+INNER JOIN DimProductCategory C
+on C.ProductCategoryKey = S.ProductCategoryKey
+WHERE EnglishProductSubcategoryName = 'Road Bikes'
+GROUP BY DATEPART(YEAR, Cast(OrderDate as Date)),
+		DATEPART(QUARTER, Cast(OrderDate as Date)),
+		EnglishProductCategoryName,
+		EnglishProductSubcategoryName,
+		EnglishProductName
+/*Order BY OrderYear,
+		OrderQuarter,
+		ProductCategory*/
+), QUARTERLYREVENUE AS
+(
+  SELECT *,
+   SUM(ProductsRevenue) OVER (Partition BY OrderYear,OrderQuarter) AS TotalQuarterlyRevenueProducts,
+   SUM(QuantitySoldProducts) OVER (Partition by OrderYear,OrderQuarter) AS TotalQuarterlyQuantityProducts
+  FROM CATEGORYREVENUE
+) 
+	SELECT OrderYear,
+			OrderQuarter,
+			ProductCategory,
+			ProductSubcategory,
+			ProductName,
+			Revenue_before_Discount,
+			ProductsRevenue,
+			Discount,
+			TotalQuarterlyRevenueProducts,
+			QuantitySoldProducts,
+			TotalQuarterlyQuantityProducts,
+			AverageSellingPrice_of_Product,
+			AverageUnitPrice,
+			ProductsRevenue * 100.0 / NULLIF(TotalQuarterlyRevenueProducts, 0) AS PercentageContributionProducts,
+			cast(QuantitySoldProducts as Decimal(18,2))/NULLIF(TotalQuarterlyQuantityProducts, 0) * 100 AS PercentageContributionProductsQuantity
+	FROM QUARTERLYREVENUE
+	Where OrderYear >= 2011 and OrderYear <= 2012 -- because we are really interested in this period
+	ORDER BY OrderYear,
+			OrderQuarter;
+
+
+
+-- Mountain Bikes pricing and discounts
+
+WITH CATEGORYREVENUE AS
+(
+ SELECT DATEPART(YEAR, Cast(OrderDate as Date)) as OrderYear,
+		DATEPART(QUARTER, Cast(OrderDate as Date)) as OrderQuarter,
+		EnglishProductCategoryName as ProductCategory,
+		EnglishProductSubcategoryName as ProductSubcategory,
+		EnglishProductName  as ProductName,
+		sum(OrderQuantity) as QuantitySoldProducts,
+		SUM(ExtendedAmount) as Revenue_before_Discount,
+		sum(SalesAmount) as ProductsRevenue, --revenue per Product after iscount,
+		SUM(ExtendedAmount) / NULLIF(SUM(OrderQuantity), 0) as AverageUnitPrice,
+		SUM(ExtendedAmount)-sum(SalesAmount) as Discount,
+		sum(DiscountAmount) as Discount1,
+		sum(SalesAmount)/nullif(sum(OrderQuantity),0) as AverageSellingPrice_of_Product
+From FactInternetSales F
+INNER JOIN DimProduct P
+ON F.ProductKey = P.ProductKey
+INNER JOIN DimProductSubcategory S
+ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+INNER JOIN DimProductCategory C
+on C.ProductCategoryKey = S.ProductCategoryKey
+WHERE EnglishProductSubcategoryName = 'Mountain Bikes'
+GROUP BY DATEPART(YEAR, Cast(OrderDate as Date)),
+		DATEPART(QUARTER, Cast(OrderDate as Date)),
+		EnglishProductCategoryName,
+		EnglishProductSubcategoryName,
+		EnglishProductName
+/*Order BY OrderYear,
+		OrderQuarter,
+		ProductCategory*/
+), QUARTERLYREVENUE AS
+(
+  SELECT *,
+   SUM(ProductsRevenue) OVER (Partition BY OrderYear,OrderQuarter) AS TotalQuarterlyRevenueProducts,
+   SUM(QuantitySoldProducts) OVER (Partition by OrderYear,OrderQuarter) AS TotalQuarterlyQuantityProducts
+  FROM CATEGORYREVENUE
+) 
+	SELECT OrderYear,
+			OrderQuarter,
+			ProductCategory,
+			ProductSubcategory,
+			ProductName,
+			Revenue_before_Discount,
+			ProductsRevenue,
+			Discount,
+			TotalQuarterlyRevenueProducts,
+			QuantitySoldProducts,
+			TotalQuarterlyQuantityProducts,
+			AverageSellingPrice_of_Product,
+			AverageUnitPrice,
+			ProductsRevenue * 100.0 / NULLIF(TotalQuarterlyRevenueProducts, 0) AS PercentageContributionProducts,
+			cast(QuantitySoldProducts as Decimal(18,2))/NULLIF(TotalQuarterlyQuantityProducts, 0) * 100 AS PercentageContributionProductsQuantity
+	FROM QUARTERLYREVENUE
+	Where OrderYear >= 2011 and OrderYear <= 2012 -- because we are really interested in this period
+	ORDER BY OrderYear,
+			OrderQuarter;
+
