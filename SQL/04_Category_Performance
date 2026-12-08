@@ -1,0 +1,66 @@
+--ProductInvestigation : to see how each product category contribute to revenue decline
+
+WITH CATEGORYREVENUE AS
+(
+SELECT DATEPART(YEAR, Cast(OrderDate as Date)) as OrderYear,
+		DATEPART(QUARTER, Cast(OrderDate as Date)) as OrderQuarter,
+		EnglishProductCategoryName as ProductCategory,
+		sum(OrderQuantity) as QuantitySold,
+		sum(SalesAmount) as CategoryRevenue, --revenue per category,
+		sum(SalesAmount)/nullif(sum(OrderQuantity),0) as AverageSellingPrice
+From FactInternetSales F
+INNER JOIN DimProduct P
+ON F.ProductKey = P.ProductKey
+INNER JOIN DimProductSubcategory S
+ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+INNER JOIN DimProductCategory C
+on C.ProductCategoryKey = S.ProductCategoryKey
+GROUP BY DATEPART(YEAR, Cast(OrderDate as Date)),
+		DATEPART(QUARTER, Cast(OrderDate as Date)),
+		EnglishProductCategoryName 
+/*Order BY OrderYear,
+		OrderQuarter,
+		ProductCategory*/
+), QUARTERLYREVENUE AS
+(
+  SELECT *,
+   SUM(CategoryRevenue) OVER (Partition BY OrderYear,OrderQuarter) AS TotalQuarterlyRevenue
+  FROM CATEGORYREVENUE
+) 
+	SELECT OrderYear,
+			OrderQuarter,
+			ProductCategory,
+			CategoryRevenue,
+			TotalQuarterlyRevenue,
+			QuantitySold,
+			AverageSellingPrice,
+			CategoryRevenue * 100.0 / NULLIF(TotalQuarterlyRevenue, 0) AS PercentageContribution
+	FROM QUARTERLYREVENUE
+	Where OrderYear >= 2011 and OrderYear <= 2012 -- because we are really interested in this period
+	ORDER BY OrderYear,
+			OrderQuarter;
+
+--Data validation, to verify if its trully only bike category for the early period of report(Data Exploration)
+
+Select * , EnglishProductCategoryName From FactInternetSales F
+INNER JOIN DimProduct P
+ON F.ProductKey = P.ProductKey
+INNER JOIN DimProductSubcategory S
+ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+INNER JOIN DimProductCategory C
+on C.ProductCategoryKey = S.ProductCategoryKey
+where OrderDate >= '20110101' AND OrderDate < '20120101';
+
+SELECT DISTINCT                             ---(Same result, smaller data)
+    C.EnglishProductCategoryName
+From FactInternetSales F
+INNER JOIN DimProduct P
+ON F.ProductKey = P.ProductKey
+INNER JOIN DimProductSubcategory S
+ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+INNER JOIN DimProductCategory C
+on C.ProductCategoryKey = S.ProductCategoryKey
+where OrderDate >= '20110101' AND OrderDate < '20120101';
+
+
+
