@@ -1,0 +1,12 @@
+- I need to check if these quarters span their full period of 3 months and also count number of orders in each quarter
+	SELECT Datepart(Year,Cast(OrderDate as Date)) as OrderYear,
+			Datepart(Quarter,Cast(OrderDate as Date)) as OrderQuarter,
+			Max(Cast(OrderDate as Date)) as LastOrderDate,
+			Min(Cast(OrderDate as Date)) as FirstOrderDate,
+			Datediff(Day , Min(Cast(OrderDate as Date)), Max(Cast(OrderDate as Date))) + 1 as ObservedDateSpan,
+			Count(Distinct SalesOrderNumber) as NumberOfOrders
+	From FactInternetSales
+	--where Datepart(Year,Cast(OrderDate as Date)) = 2014
+	Group by Datepart(Year,Cast(OrderDate as Date)),
+			Datepart(Quarter,Cast(OrderDate as Date))
+	Order by OrderYear,OrderQuarter;
