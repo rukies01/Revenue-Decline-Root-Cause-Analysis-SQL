@@ -1,0 +1,51 @@
+---### Product Model Revenue Decline Attribution
+
+WITH MODEL_PERFORMANCE AS 
+(
+ SELECT EnglishProductSubcategoryName as ProductSubcategory,
+		ModelName as ModelName,
+		Sum(CASE
+				WHEN DATEPART(YEAR, Cast(OrderDate as Date)) = 2011  
+				 AND DATEPART(QUARTER, Cast(OrderDate as Date)) = 4
+				 THEN SalesAmount
+				 ELSE 0
+				 END) as PreviousRevenue,
+		Sum(CASE
+				WHEN OrderDate >= '20120101'
+                AND OrderDate < '20120401'
+                THEN SalesAmount
+                ELSE 0
+	            END) AS CurrentRevenue  --Can also be written this way, but i prefer the one above for easy readability
+ FROM FactInternetSales F
+ INNER JOIN DimProduct P
+ ON F.ProductKey = P.ProductKey
+ INNER JOIN DimProductSubcategory S
+ ON S.ProductSubcategoryKey = P.ProductSubcategoryKey
+ INNER JOIN DimProductCategory C
+ on C.ProductCategoryKey = S.ProductCategoryKey
+ WHERE EnglishProductCategoryName = 'Bikes' AND OrderDate >= '20111001'
+  AND OrderDate < '20120401'
+ GROUP BY EnglishProductSubcategoryName,
+			ModelName
+), Absolute_and_Percentage_Revenue_Change AS
+(
+	SELECT *,
+	 CurrentRevenue - PreviousRevenue   as Change_In_Revenue,
+	 (CurrentRevenue - PreviousRevenue)*100.0/Nullif(PreviousRevenue, 0) as Percentage_Change_In_Revenue
+	From MODEL_PERFORMANCE
+), TotalRevenueChange AS
+(  
+	SELECT *,
+		SUM(Change_In_Revenue) OVER()  AS Total_Revenue_Change
+	from Absolute_and_Percentage_Revenue_Change
+) 
+	SELECT ProductSubcategory,
+		ModelName,
+		CurrentRevenue,
+		PreviousRevenue,
+		Change_In_Revenue,
+		Percentage_Change_In_Revenue,
+		Total_Revenue_Change,
+		Change_In_Revenue* 100.0/Nullif(Total_Revenue_Change,0) as Model_Contribution_To_Revenue_Decline
+	FROM TotalRevenueChange
+	ORDER BY Model_Contribution_To_Revenue_Decline DESC;
