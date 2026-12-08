@@ -15,3 +15,18 @@ SELECT COUNT(*) as Total_Product_Records,
             / NULLIF(COUNT(EndDate), 0) AS Percentage_Invalid_Among_Records_With_EndDate
 FROM DimProduct;
 
+---###Identify product dimension records where EndDate precedes StartDate.
+SELECT
+    ProductKey,
+    ProductAlternateKey,
+    EnglishProductName,
+    ModelName,
+    StartDate,
+    EndDate,
+    Status
+FROM DimProduct
+WHERE EndDate < StartDate
+ORDER BY
+    ProductAlternateKey,
+    StartDate;
+
